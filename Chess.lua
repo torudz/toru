@@ -1,7 +1,7 @@
 -- ============================================================
 -- AUTO CHEST FARM PRO - Blox Fruits
--- Quét workspace.Chests, chống pause, auto hop, auto team,
--- lưu config, menu kéo, tự chạy lại sau khi hop
+-- Quét toàn bộ workspace.Chests (không giới hạn khoảng cách)
+-- Chống pause, auto hop, auto team, lưu config, menu kéo
 -- ============================================================
 
 local LP = game.Players.LocalPlayer
@@ -18,7 +18,6 @@ end)
 
 -- ===== CẤU HÌNH =====
 local CONFIG = {
-    ScanRadius     = 500,
     TeleportDelay  = 0.3,
     AutoHop        = true,
     HopDelay       = 2,
@@ -98,7 +97,7 @@ local function hopServer()
     pcall(function() TeleportService:Teleport(placeId, LP) end)
 end
 
--- ===== TÌM CHEST TRONG workspace.Chests =====
+-- ===== TÌM CHEST TRONG workspace.Chests (KHÔNG GIỚI HẠN) =====
 local function getChestsFolder()
     local chests = workspace:FindFirstChild("Chests")
     if chests then return chests end
@@ -108,17 +107,16 @@ end
 local function findClosestChest()
     if not root then return nil end
     local folder = getChestsFolder()
-    local closest, closestDist = nil, CONFIG.ScanRadius
+    local closest, closestDist = nil, math.huge
     for _, obj in ipairs(folder:GetDescendants()) do
-        local part = nil
         if obj.Name:lower():find("chest") then
-            if obj:IsA("BasePart") then part = obj
-            elseif obj:IsA("Model") then part = obj.PrimaryPart or obj:FindFirstChildWhichIsA("BasePart") end
-        end
-        if part then
-            local hasTouch = part:FindFirstChild("TouchInterest") ~= nil
-            local hasPrompt = part:FindFirstChildOfClass("ProximityPrompt") ~= nil
-            if hasTouch or hasPrompt then
+            local part = nil
+            if obj:IsA("BasePart") then
+                part = obj
+            elseif obj:IsA("Model") then
+                part = obj.PrimaryPart or obj:FindFirstChildWhichIsA("BasePart")
+            end
+            if part then
                 local key = tostring(math.floor(part.Position.X)) .. "_" .. tostring(math.floor(part.Position.Z))
                 if not visited[key] then
                     local dist = (root.Position - part.Position).Magnitude
@@ -161,7 +159,7 @@ local function farmLoop()
             task.wait(CONFIG.TeleportDelay)
             local count = 0
             for _ in pairs(visited) do count = count + 1 end
-            if count > 200 then visited = {} end
+            if count > 500 then visited = {} end
         else
             emptyCount = emptyCount + 1
             if statusLabel then statusLabel.Text = "Hết chest (" .. emptyCount .. ") | Đã nhặt: " .. collectedCount end
@@ -301,4 +299,4 @@ LP.CharacterAdded:Connect(function()
     autoTeam()
 end)
 
-print("[AutoChestPro] Đã chạy. Menu có thể kéo thả. Script URL: " .. CONFIG.ScriptUrl)
+print("[AutoChestPro] Đã chạy. Quét toàn bộ Chests, không giới hạn khoảng cách.")
