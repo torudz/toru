@@ -25,7 +25,7 @@ local CONFIG = {
     TeamName       = "Marines",
     ConfigFolder   = "AutoChestHub",
     ConfigFile     = "config.json",
-    ScriptUrl      = "https://raw.githubusercontent.com/torudz/toru/main/chess.lua",
+    ScriptUrl      = "https://raw.githubusercontent.com/torudz/toru/refs/heads/main/Chess.lua",
 }
 
 local isFarming = false
