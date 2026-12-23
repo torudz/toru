@@ -4,6 +4,7 @@ local routes = {
     places = {
         [129081220403721] = hub .. "Toru_TAS.lua",
         [123969755970816] = hub .. "Toru_AE.lua",
+        [6839171747] = hub .. "Door.lua",
     },
 }
 
