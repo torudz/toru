@@ -1,39 +1,104 @@
--- Standalone Auto Fruit (No Menu - Portal C + requestEntrance + Speed Equip Best + Filter + FixLag + DynamicIsland + Webhook)
+-- Usagi Auto Fruit (Blox Fruits)
+-- Hướng dẫn chỉnh setting trước khi chạy (bên ngoài qua getgenv().Config hoặc sửa trực tiếp bảng CONFIG bên dưới, không phân biệt hoa/thường):
+--   getgenv().Config = {
+--       MinPickRarity = 1,                           -- 0..4 hoặc chữ: "Common" | "Uncommon" | "Rare" | "Legendary" | "Mythical" (dùng khi PickFruits = { "ALL" })
+--       PickFruits    = { "ALL" },                   -- { "ALL" }, hoặc theo Rarity: { "Rare+" } / { "Legendary", "Mythical" } / { "GOOD" }, hoặc tên trái: { "Buddha", "Portal" }
+--       KeepFruits    = { "GOOD" },                  -- Giữ server khi đầy kho: { "GOOD" } (>=1M / Rarity>=3) | { "Mythical" } | { "Rare+" } | { "Buddha", "Kitsune" } | { "ALL" } | {} (tắt)
+--       AutoStoreAll  = true,                        -- true: tự cất mọi trái nhặt được vào rương | false: tắt tự cất
+--       FixLag        = true,                        -- true: tắt bóng, sóng nước, hiệu ứng map nặng | false: giữ đồ họa gốc
+--       WebhookUrl    = "https://discord.com/...",   -- Link Discord Webhook báo @everyone (để "" nếu muốn tắt)
+--       ReloadUrl     = "https://raw.githubusercontent.com/torudz/toru/refs/heads/main/Usagi_AF_BF.lua", -- Link tự chạy lại khi đổi server (để "" nếu dùng file local)
+--   }
+--   loadstring(game:HttpGet("https://raw.githubusercontent.com/torudz/toru/refs/heads/main/Usagi_AF_BF.lua"))()
 local CONFIG = {
-	-- Lọc trái nhặt trên map (bỏ trái cùi bắp):
-	--   MinPickRarity: 0 = nhặt tất cả, 1 = bỏ Common (Rocket..Spike), 2 = bỏ Common+Uncommon (chỉ Rare+ >=650k), 3 = chỉ Legendary/Mythical (1M+)
+	-- Mức độ hiếm tối thiểu để bay tới nhặt (chỉ dùng khi PickFruits = { "ALL" }):
+	--   0 = Nhặt tất cả (kể cả Rocket, Spin...)
+	--   1 = Bỏ Common (Rocket, Spin, Blade, Spring, Bomb, Smoke, Spike) -> nhặt từ Flame trở lên
+	--   2 = Chỉ nhặt Rare+ (từ Light $650k trở lên)
+	--   3 = Chỉ nhặt Legendary / Mythical (từ Quake $1M trở lên)
+	--   4 = Chỉ nhặt Mythical (từ Gravity $2.5M trở lên)
 	MinPickRarity = 1,
-	-- Danh sách trái luôn cho phép nhặt, hoặc { "ALL" } = nhặt mọi trái đạt MinPickRarity:
-	--   Nếu ghi tên riêng VD { "Buddha", "Portal", "Kitsune" } thì CHỈ nhặt đúng các trái đó!
+
+	-- Danh sách trái cho phép bay tới nhặt (hỗ trợ cả tên Rarity lẫn tên trái):
+	--   { "ALL" } = nhặt mọi trái đạt mức MinPickRarity ở trên
+	--   Theo độ hiếm: { "Common" }, { "Uncommon" }, { "Rare" }, { "Legendary" }, { "Mythical" }, { "GOOD" }
+	--     hoặc thêm dấu + để lấy từ mức đó trở lên: { "Uncommon+" }, { "Rare+" }, { "Legendary+" }
+	--   Kết hợp tên trái + độ hiếm, VD: { "Legendary+", "Buddha", "Portal" }
 	PickFruits = { "ALL" },
-	-- Config trái muốn GIỮ SERVER LẠI nếu không cất vô rương được:
-	--   { "GOOD" } = mọi trái ngon (Rarity >= 3 hoặc >= $1,000,000)
-	--   Hoặc liệt kê tên cụ thể, VD: { "Buddha", "Portal", "Dough", "Kitsune", "Dragon" }
-	--   Hoặc {} = không giữ server cho trái nào (kho đầy vẫn hop tiếp)
+
+	-- Trái muốn GIỮ SERVER LẠI nếu nhặt được mà không cất vào rương được (hỗ trợ cả Rarity + tên trái):
+	--   { "GOOD" } = giữ mọi trái ngon (Legendary / Mythical, Rarity >= 3 hoặc >= $1,000,000)
+	--   { "ALL" }  = giữ lại server cho mọi trái chưa cất được
+	--   Theo độ hiếm / tên trái, VD: { "Mythical", "Buddha", "Portal" } hoặc { "Rare+" }
+	--   {} = không giữ server nào (kho đầy vẫn hop tiếp)
 	KeepFruits = { "GOOD" },
-	-- Tự cất trái nhặt được vào rương
+
+	-- Tự động cất trái trong túi vào rương (true = bật | false = tắt)
 	AutoStoreAll = true,
-	-- Giảm lag (tắt bóng, sóng nước, hiệu ứng map nặng)
+
+	-- Giảm lag khi treo farm (true = tắt bóng, sóng nước, hiệu ứng nặng | false = tắt)
 	FixLag = true,
-	-- Link raw tự tải lại script khi đổi server (để trống "" nếu chỉ dùng file local trong Workspace)
+
+	-- Discord Webhook gửi @everyone khi cất trái xong hoặc đang giữ trái đầy kho (để "" để tắt)
+	WebhookUrl = "https://discord.com/api/webhooks/1587503771842379990/ZwRPGXfojK2J5L8jSMvIz5p-bfLjfXwr3FNHvmNVaCDaz06pyVLnFiuxbxw3dPiZoLbd",
+
+	-- Link raw tự tải lại script khi đổi server (để "" nếu chỉ dùng file Auto Fruit.lua trong Workspace)
 	ReloadUrl = "https://raw.githubusercontent.com/torudz/toru/refs/heads/main/Usagi_AF_BF.lua",
 }
+
+local RARITY_NAME_MAP = {
+	common = 0,
+	uncommon = 1,
+	rare = 2,
+	legendary = 3,
+	mythical = 4,
+	mythic = 4,
+}
+
+local CONFIG_KEY_MAP = {}
+for k in pairs(CONFIG) do
+	CONFIG_KEY_MAP[k:lower()] = k
+end
+
+local function parseRarityNumber(v)
+	if type(v) == "number" then return v end
+	if type(v) ~= "string" then return nil end
+	local n = tonumber(v)
+	if n then return n end
+	local s = v:lower():gsub("%s*[Ff]ruit%s*$", ""):gsub("^%s+", ""):gsub("%s+$", ""):gsub("%+$", "")
+	return RARITY_NAME_MAP[s]
+end
 
 local function applyConfigOverride(src)
 	if type(src) ~= "table" then return end
 	for k, v in pairs(src) do
-		if CONFIG[k] ~= nil and type(v) == type(CONFIG[k]) then
-			CONFIG[k] = v
+		local canon = CONFIG_KEY_MAP[tostring(k):lower()]
+		if canon ~= nil then
+			if canon == "MinPickRarity" then
+				local r = parseRarityNumber(v)
+				if r ~= nil then CONFIG[canon] = r end
+			elseif (canon == "PickFruits" or canon == "KeepFruits") and type(v) == "string" then
+				CONFIG[canon] = { v }
+			elseif type(v) == type(CONFIG[canon]) then
+				CONFIG[canon] = v
+			end
+		end
+	end
+end
+
+local function applyConfigFromEnv(env)
+	if type(env) ~= "table" then return end
+	for _, key in ipairs({ "Config", "config", "CONFIG", "AutoFruitConfig", "autofruitconfig", "AUTOFRUITCONFIG" }) do
+		if type(env[key]) == "table" then
+			applyConfigOverride(env[key])
 		end
 	end
 end
 
 if getgenv then
-	applyConfigOverride(getgenv().Config)
-	applyConfigOverride(getgenv().AutoFruitConfig)
+	applyConfigFromEnv(getgenv())
 end
-applyConfigOverride(_G.Config)
-applyConfigOverride(_G.AutoFruitConfig)
+applyConfigFromEnv(_G)
 
 local _reloadCfg = getgenv and getgenv()._AutoFruitReloadConfig
 if getgenv then
@@ -72,7 +137,6 @@ local BASE_WALKSPEED = 36
 local HOP_WAIT_SECONDS = 2.5
 local JOINED_SERVERS_FILE = "AutoFruit_JoinedServers.json"
 local SERVER_REJOIN_COOLDOWN_SEC = 30 * 60
-local WEBHOOK_URL = "https://discord.com/api/webhooks/1587503771842379990/ZwRPGXfojK2J5L8jSMvIz5p-bfLjfXwr3FNHvmNVaCDaz06pyVLnFiuxbxw3dPiZoLbd"
 
 local alive = true
 local paused = false
@@ -470,10 +534,42 @@ local function fruitMatchesList(objOrName, list)
 	if type(list) ~= "table" then return false end
 	local orig = (typeof(objOrName) == "Instance") and tostring(objOrName:GetAttribute("OriginalName") or ""):lower() or ""
 	local clean = normalizeFruitKey(typeof(objOrName) == "Instance" and objOrName.Name or objOrName)
+	local info, infoResolved
+	local function tierInfo()
+		if not infoResolved then
+			info = getFruitTierInfo(objOrName)
+			infoResolved = true
+		end
+		return info
+	end
 	for _, pat in ipairs(list) do
 		local p = normalizeFruitKey(pat)
-		if p ~= "" and (p == clean or (orig ~= "" and (p == orig or (p .. "-" .. p) == orig))) then
-			return true
+		if p ~= "" then
+			if p == "good" then
+				local fi = tierInfo()
+				if fi and ((fi.rarity or 0) >= 3 or (fi.price or 0) >= 1000000) then
+					return true
+				end
+			else
+				local exactTier = RARITY_NAME_MAP[p]
+				if exactTier ~= nil then
+					local fi = tierInfo()
+					if fi and fi.rarity == exactTier then
+						return true
+					end
+				else
+					local plusBase = p:match("^(.+)%+$")
+					local minTier = plusBase and RARITY_NAME_MAP[plusBase]
+					if minTier ~= nil then
+						local fi = tierInfo()
+						if fi and (fi.rarity or 0) >= minTier then
+							return true
+						end
+					elseif p == clean or (orig ~= "" and (p == orig or (p .. "-" .. p) == orig)) then
+						return true
+					end
+				end
+			end
 		end
 	end
 	return false
@@ -513,12 +609,6 @@ local function shouldKeepServerForTool(tool)
 	end
 	if listHasToken(keepList, "all") or listHasToken(keepList, "*") then
 		return true
-	end
-	if listHasToken(keepList, "good") then
-		local info = getFruitTierInfo(tool)
-		if info and ((info.rarity >= 3) or (info.price >= 1000000)) then
-			return true
-		end
 	end
 	return fruitMatchesList(tool, keepList)
 end
@@ -850,7 +940,8 @@ local function formatFruitValueText(fruitObjOrName)
 end
 
 local function sendWebhook(title, desc, colorDec, fields)
-	if type(WEBHOOK_URL) ~= "string" or WEBHOOK_URL == "" then
+	local webhookUrl = tostring(CONFIG.WebhookUrl or "")
+	if webhookUrl == "" then
 		return
 	end
 	local req = request or http_request or (syn and syn.request) or (http and http.request) or (fluxus and fluxus.request)
@@ -874,7 +965,7 @@ local function sendWebhook(title, desc, colorDec, fields)
 	}
 	task.spawn(function()
 		pcall(req, {
-			Url = WEBHOOK_URL,
+			Url = webhookUrl,
 			Method = "POST",
 			Headers = { ["Content-Type"] = "application/json" },
 			Body = HttpService:JSONEncode(payload),
@@ -1083,6 +1174,7 @@ local function queueAutoFruitReload()
 		return "{ " .. table.concat(s, ", ") .. " }"
 	end
 	local reloadUrl = tostring(CONFIG.ReloadUrl or "")
+	local webhookUrl = tostring(CONFIG.WebhookUrl or "")
 	local reloadPayload = string.format([[
 		repeat task.wait(0.2) until game:IsLoaded()
 		task.wait(2)
@@ -1093,6 +1185,7 @@ local function queueAutoFruitReload()
 				KeepFruits = %s,
 				AutoStoreAll = %s,
 				FixLag = %s,
+				WebhookUrl = %q,
 				ReloadUrl = %q,
 			}
 		end
@@ -1112,7 +1205,7 @@ local function queueAutoFruitReload()
 			local fn = loadstring(src)
 			if fn then fn() end
 		end
-	]], tonumber(CONFIG.MinPickRarity) or 0, serList(CONFIG.PickFruits), serList(CONFIG.KeepFruits), tostring(CONFIG.AutoStoreAll == true), tostring(CONFIG.FixLag == true), reloadUrl, reloadUrl)
+	]], tonumber(CONFIG.MinPickRarity) or 0, serList(CONFIG.PickFruits), serList(CONFIG.KeepFruits), tostring(CONFIG.AutoStoreAll == true), tostring(CONFIG.FixLag == true), webhookUrl, reloadUrl, reloadUrl)
 	local okQ = pcall(qFn, reloadPayload)
 	if okQ then
 		_G.__autoFruitReloadQueued = true
@@ -1822,96 +1915,3 @@ task.spawn(function()
 				local targetDist = (targetCf.Position - hrp.Position).Magnitude
 				local distM = math.floor(targetDist / 3.57)
 				if targetDist > 900 then
-					if findPortalTool() and os.clock() >= portalCooldownUntil then
-						updateUiStatus("Dùng C Portal...", string.format("%s (%dm)", fruitItem.Name, distM), true)
-					end
-					if not tryPortalWarp(targetCf.Position) then
-						if os.clock() >= entranceCooldownUntil then
-							updateUiStatus("Nhảy cổng map...", string.format("%s (%dm)", fruitItem.Name, distM), true)
-						end
-						tryRequestEntrance(targetCf.Position)
-					end
-				end
-				hrp = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
-				if hrp then
-					targetDist = (targetCf.Position - hrp.Position).Magnitude
-					distM = math.floor(targetDist / 3.57)
-					updateUiStatus("Bay tới " .. fruitItem.Name, string.format("%s (%dm)", fruitItem.Name, distM), true)
-					tweenToCFrame(targetCf, fruitItem)
-					pullFruit(hrp, anchor, targetDist <= 35)
-				end
-			else
-				clearBodyClip()
-				updateUiStatus("Chờ nhân vật...", nil, false)
-			end
-		else
-			table.clear(knownTargetCf)
-			local protectedFruit = findProtectedUnstoredFruit()
-			local idleHrp = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
-			if protectedFruit then
-				noFruitSince = nil
-				if not webhookSentProtected[protectedFruit] then
-					webhookSentProtected[protectedFruit] = true
-					sendWebhook(
-						"Giữ trái ngon — ĐÃ DỪNG HOP!",
-						"Kho chứa trái này đã đầy, script đang giữ nguyên server để tránh mất trái.",
-						15158332,
-						{
-							{ name = "Trái đang giữ", value = tostring(protectedFruit.Name), inline = true },
-							{ name = "Giá trị", value = formatFruitValueText(protectedFruit), inline = true },
-							{ name = "Server JobId", value = "`" .. tostring(game.JobId) .. "`", inline = false },
-						}
-					)
-				end
-				if idleHrp and isOverWater(idleHrp) then
-					local safeCf, islandName = findNearestSafeIslandCFrame(idleHrp)
-					if safeCf then
-						if (safeCf.Position - idleHrp.Position).Magnitude > 1200 then
-							if not tryPortalWarp(safeCf.Position) then
-								tryRequestEntrance(safeCf.Position)
-							end
-						end
-						idleHrp = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
-						if idleHrp and isOverWater(idleHrp) then
-							tweenToCFrame(safeCf)
-						else
-							clearBodyClip()
-						end
-						updateUiStatus("Về đảo: " .. tostring(islandName), protectedFruit.Name .. " (Đầy kho)", true)
-					else
-						ensureBodyClip(idleHrp)
-						updateUiStatus("Giữ trái ngon: " .. protectedFruit.Name, protectedFruit.Name .. " (Đầy kho)", true)
-					end
-				else
-					clearBodyClip()
-					updateUiStatus("Giữ trái ngon: " .. protectedFruit.Name, protectedFruit.Name .. " (Đầy kho)", true)
-				end
-			elseif not hasBagFruit then
-				if idleHrp and isOverWater(idleHrp) then
-					ensureBodyClip(idleHrp)
-				else
-					clearBodyClip()
-				end
-				if not noFruitSince then
-					noFruitSince = os.clock()
-				end
-				local left = math.max(0, HOP_WAIT_SECONDS - (os.clock() - noFruitSince))
-				if left <= 0 then
-					updateUiStatus("Đang hop server...", "Đang tìm SV", false)
-					local okHop, hopMsg = hopServer()
-					if not okHop then
-						updateUiStatus(hopMsg or "Hop lỗi", "Không có", false)
-					end
-					noFruitSince = os.clock()
-					task.wait(4)
-				else
-					updateUiStatus(string.format("Hop sau %.1fs", left), "Không có", false)
-				end
-			else
-				clearBodyClip()
-			end
-		end
-
-		task.wait(0.25)
-	end
-end)
