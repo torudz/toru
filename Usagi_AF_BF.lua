@@ -1209,20 +1209,31 @@ local function queueAutoFruitReload()
 			}
 		end
 		local url = %q
-		local src = nil
+		local fn = nil
 		if url ~= "" then
-			local okH, body = pcall(function() return game:HttpGet(url) end)
-			if okH and type(body) == "string" and #body > 100 then
-				src = body
+			local body = nil
+			if type(request) == "function" then
+				local okR, r = pcall(request, { Url = url, Method = "GET", Headers = { ["Accept-Encoding"] = "identity" } })
+				if okR and type(r) == "table" and type(r.Body) == "string" then
+					body = r.Body
+				end
+			end
+			if type(body) ~= "string" or #body <= 100 then
+				local okH, h = pcall(function() return game:HttpGet(url) end)
+				if okH and type(h) == "string" then
+					body = h
+				end
+			end
+			if type(body) == "string" and #body > 100 then
+				fn = loadstring(body)
 			end
 		end
-		if not src and type(isfile) == "function" and type(readfile) == "function" then
+		if type(fn) ~= "function" and type(isfile) == "function" and type(readfile) == "function" then
 			local f = isfile("Auto Fruit.lua") and "Auto Fruit.lua" or (isfile("AutoFruit.lua") and "AutoFruit.lua" or nil)
-			if f then src = readfile(f) end
+			if f then fn = loadstring(readfile(f)) end
 		end
-		if src then
-			local fn = loadstring(src)
-			if fn then fn() end
+		if type(fn) == "function" then
+			fn()
 		end
 	]], tonumber(CONFIG.MinPickRarity) or 0, serList(CONFIG.PickFruits), serList(CONFIG.KeepFruits), tostring(CONFIG.AutoStoreAll == true), tostring(CONFIG.FixLag == true), webhookUrl, reloadUrl, reloadUrl)
 	local okQ = pcall(qFn, reloadPayload)
