@@ -482,6 +482,14 @@ end
 
 local fruitTierCache = nil
 
+local function normalizeFruitKey(s)
+	return tostring(s or ""):gsub("%s*[Ff]ruit%s*$", ""):gsub("%s*%b()", ""):gsub("^%s+", ""):gsub("%s+$", ""):lower()
+end
+
+local function compactFruitKey(norm)
+	return tostring(norm or ""):gsub("[%s%-_]", "")
+end
+
 local function ensureFruitTierCache()
 	if fruitTierCache then
 		return fruitTierCache
@@ -497,22 +505,27 @@ local function ensureFruitTierCache()
 				local full = raw:lower()
 				local entry = { rarity = tonumber(f.Rarity) or 0, price = tonumber(f.Price) or 0 }
 				map[full] = entry
-				local a, b = raw:match("^(.+)%-(.+)$")
-				if a and b and a:lower() == b:lower() then
-					map[a:lower()] = entry
-				else
-					local base = (raw:match("^([^%-]+)") or raw):lower()
-					map[base] = entry
+				local base
+				if #raw % 2 == 1 then
+					local mid = math.floor((#raw + 1) / 2)
+					local a, sep, b = raw:sub(1, mid - 1), raw:sub(mid, mid), raw:sub(mid + 1)
+					if sep == "-" and a:lower() == b:lower() then
+						base = a:lower()
+					end
+				end
+				if not base then
+					base = (raw:match("^([^%-]+)") or raw):lower()
+				end
+				map[base] = entry
+				local comp = compactFruitKey(base)
+				if comp ~= "" then
+					map[comp] = entry
 				end
 			end
 		end
 		fruitTierCache = map
 	end
 	return fruitTierCache
-end
-
-local function normalizeFruitKey(s)
-	return tostring(s or ""):gsub("%s*[Ff]ruit%s*$", ""):gsub("%s*%b()", ""):gsub("^%s+", ""):gsub("%s+$", ""):lower()
 end
 
 local function getFruitTierInfo(fruitObjOrName)
@@ -527,13 +540,14 @@ local function getFruitTierInfo(fruitObjOrName)
 		rawName = fruitObjOrName.Name
 	end
 	local clean = normalizeFruitKey(rawName)
-	return cache[orig] or cache[clean] or cache[clean .. "-" .. clean]
+	return cache[orig] or cache[clean] or cache[compactFruitKey(clean)] or cache[clean .. "-" .. clean]
 end
 
 local function fruitMatchesList(objOrName, list)
 	if type(list) ~= "table" then return false end
 	local orig = (typeof(objOrName) == "Instance") and tostring(objOrName:GetAttribute("OriginalName") or ""):lower() or ""
 	local clean = normalizeFruitKey(typeof(objOrName) == "Instance" and objOrName.Name or objOrName)
+	local compClean, compOrig = compactFruitKey(clean), compactFruitKey(orig)
 	local info, infoResolved
 	local function tierInfo()
 		if not infoResolved then
@@ -565,8 +579,13 @@ local function fruitMatchesList(objOrName, list)
 						if fi and (fi.rarity or 0) >= minTier then
 							return true
 						end
-					elseif p == clean or (orig ~= "" and (p == orig or (p .. "-" .. p) == orig)) then
-						return true
+					else
+						local compP = compactFruitKey(p)
+						if p == clean
+							or (compP ~= "" and compP == compClean)
+							or (orig ~= "" and (p == orig or (p .. "-" .. p) == orig or (compP ~= "" and (compP == compOrig or (compP .. compP) == compOrig)))) then
+							return true
+						end
 					end
 				end
 			end
@@ -1915,3 +1934,96 @@ task.spawn(function()
 				local targetDist = (targetCf.Position - hrp.Position).Magnitude
 				local distM = math.floor(targetDist / 3.57)
 				if targetDist > 900 then
+					if findPortalTool() and os.clock() >= portalCooldownUntil then
+						updateUiStatus("Dùng C Portal...", string.format("%s (%dm)", fruitItem.Name, distM), true)
+					end
+					if not tryPortalWarp(targetCf.Position) then
+						if os.clock() >= entranceCooldownUntil then
+							updateUiStatus("Nhảy cổng map...", string.format("%s (%dm)", fruitItem.Name, distM), true)
+						end
+						tryRequestEntrance(targetCf.Position)
+					end
+				end
+				hrp = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
+				if hrp then
+					targetDist = (targetCf.Position - hrp.Position).Magnitude
+					distM = math.floor(targetDist / 3.57)
+					updateUiStatus("Bay tới " .. fruitItem.Name, string.format("%s (%dm)", fruitItem.Name, distM), true)
+					tweenToCFrame(targetCf, fruitItem)
+					pullFruit(hrp, anchor, targetDist <= 35)
+				end
+			else
+				clearBodyClip()
+				updateUiStatus("Chờ nhân vật...", nil, false)
+			end
+		else
+			table.clear(knownTargetCf)
+			local protectedFruit = findProtectedUnstoredFruit()
+			local idleHrp = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
+			if protectedFruit then
+				noFruitSince = nil
+				if not webhookSentProtected[protectedFruit] then
+					webhookSentProtected[protectedFruit] = true
+					sendWebhook(
+						"Giữ trái ngon — ĐÃ DỪNG HOP!",
+						"Kho chứa trái này đã đầy, script đang giữ nguyên server để tránh mất trái.",
+						15158332,
+						{
+							{ name = "Trái đang giữ", value = tostring(protectedFruit.Name), inline = true },
+							{ name = "Giá trị", value = formatFruitValueText(protectedFruit), inline = true },
+							{ name = "Server JobId", value = "`" .. tostring(game.JobId) .. "`", inline = false },
+						}
+					)
+				end
+				if idleHrp and isOverWater(idleHrp) then
+					local safeCf, islandName = findNearestSafeIslandCFrame(idleHrp)
+					if safeCf then
+						if (safeCf.Position - idleHrp.Position).Magnitude > 1200 then
+							if not tryPortalWarp(safeCf.Position) then
+								tryRequestEntrance(safeCf.Position)
+							end
+						end
+						idleHrp = plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")
+						if idleHrp and isOverWater(idleHrp) then
+							tweenToCFrame(safeCf)
+						else
+							clearBodyClip()
+						end
+						updateUiStatus("Về đảo: " .. tostring(islandName), protectedFruit.Name .. " (Đầy kho)", true)
+					else
+						ensureBodyClip(idleHrp)
+						updateUiStatus("Giữ trái ngon: " .. protectedFruit.Name, protectedFruit.Name .. " (Đầy kho)", true)
+					end
+				else
+					clearBodyClip()
+					updateUiStatus("Giữ trái ngon: " .. protectedFruit.Name, protectedFruit.Name .. " (Đầy kho)", true)
+				end
+			elseif not hasBagFruit then
+				if idleHrp and isOverWater(idleHrp) then
+					ensureBodyClip(idleHrp)
+				else
+					clearBodyClip()
+				end
+				if not noFruitSince then
+					noFruitSince = os.clock()
+				end
+				local left = math.max(0, HOP_WAIT_SECONDS - (os.clock() - noFruitSince))
+				if left <= 0 then
+					updateUiStatus("Đang hop server...", "Đang tìm SV", false)
+					local okHop, hopMsg = hopServer()
+					if not okHop then
+						updateUiStatus(hopMsg or "Hop lỗi", "Không có", false)
+					end
+					noFruitSince = os.clock()
+					task.wait(4)
+				else
+					updateUiStatus(string.format("Hop sau %.1fs", left), "Không có", false)
+				end
+			else
+				clearBodyClip()
+			end
+		end
+
+		task.wait(0.25)
+	end
+end)
